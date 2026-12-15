@@ -186,6 +186,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { promisify } from "node:util";
 import packageJson from "../package.json" with { type: "json" };
+import { createSearchGuardHook } from "./search-guard-hook.js";
 import {
   applyAskElicitationResponse,
   askUserQuestionsToCreateRequest,
@@ -12208,17 +12209,14 @@ export class ClaudeAcpAgent {
         // On v2, an Edit or Write shows its exact patch before it runs, also
         // when no permission request shows it (`fileChangePreviewHook`): a v2
         // diff cannot hold the input's snippet.
-        ...(this.v2 || subagentConfigHook
-          ? {
-              PreToolUse: [
-                ...(userProvidedOptions?.hooks?.PreToolUse || []),
-                ...(subagentConfigHook ? [{ hooks: [subagentConfigHook] }] : []),
-                ...(this.v2
-                  ? [{ matcher: "Edit|Write", hooks: [this.fileChangePreviewHook(sessionId)] }]
-                  : []),
-              ],
-            }
-          : {}),
+        PreToolUse: [
+          ...(userProvidedOptions?.hooks?.PreToolUse || []),
+          { matcher: "Bash", hooks: [createSearchGuardHook()] },
+          ...(subagentConfigHook ? [{ hooks: [subagentConfigHook] }] : []),
+          ...(this.v2
+            ? [{ matcher: "Edit|Write", hooks: [this.fileChangePreviewHook(sessionId)] }]
+            : []),
+        ],
         PostToolUse: [
           ...(userProvidedOptions?.hooks?.PostToolUse || []),
           {
