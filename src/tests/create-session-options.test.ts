@@ -177,12 +177,15 @@ describe("createSession options merging", () => {
 
   it("registers the PreToolUse hook of the change previews only on a v2 connection", async () => {
     await agent.newSession({ cwd: process.cwd(), mcpServers: [] });
-    // A v1 client gets the input's diff, so Claude Code waits on no hook.
-    expect(capturedOptions!.hooks?.PreToolUse).toBeUndefined();
+    // A v1 client keeps the Bash guard without installing Edit/Write previews.
+    expect(capturedOptions!.hooks?.PreToolUse).toEqual([
+      { matcher: "Bash", hooks: [expect.any(Function)] },
+    ]);
 
     const v2Agent = new ClaudeAcpAgent(createMockClient(), undefined, { v2: true });
     await v2Agent.newSession({ cwd: process.cwd(), mcpServers: [] });
     expect(capturedOptions!.hooks?.PreToolUse).toEqual([
+      { matcher: "Bash", hooks: [expect.any(Function)] },
       { matcher: "Edit|Write", hooks: [expect.any(Function)] },
     ]);
   });
@@ -532,7 +535,8 @@ describe("createSession options merging", () => {
     });
 
     // User's PreToolUse hooks should be preserved
-    expect(capturedOptions!.hooks?.PreToolUse).toEqual([userPreToolUseHook]);
+    expect(capturedOptions!.hooks?.PreToolUse?.[0]).toEqual(userPreToolUseHook);
+    expect(capturedOptions!.hooks?.PreToolUse).toHaveLength(2);
     // PostToolUse should contain both user and ACP hooks
     expect(capturedOptions!.hooks?.PostToolUse).toHaveLength(2);
   });
