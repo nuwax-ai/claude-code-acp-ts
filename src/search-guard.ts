@@ -123,9 +123,12 @@ export async function runSearchGuard(options: GuardOptions): Promise<number> {
           ? `ulimit -v ${Math.ceil(Math.max(128 * 1024 * 1024, 2 * (options.rssBytes ?? SEARCH_LIMITS.rssBytes)) / 1024)} || exit 125\n`
           : "";
       const watchdog = `(/bin/sleep ${(timeout + 1000) / 1000}; builtin kill -KILL -- -$$) </dev/null >/dev/null 2>&1 3<&- &\n`;
+      // Node passes fd 3 as a socket; Linux cannot reopen it through /dev/fd/3.
+      // macOS Bash 3 requires the original direct path to preserve the context.
+      const contextSource = process.platform === "linux" ? "<(/bin/cat <&3)" : "/dev/fd/3";
       const restore =
         options.shellContext && shadow
-          ? 'builtin source /dev/fd/3 || { printf "Cannot restore search shell context\\n" >&2; exit 125; }\n'
+          ? `builtin source ${contextSource} || { printf "Cannot restore search shell context\\n" >&2; exit 125; }\n`
           : "";
       const script = `${hardLimit}${watchdog}${restore}builtin exec 3<&-\n${shadow ? 'builtin eval "$NUWAX_SEARCH_FUNCTION"\n"$@"' : 'builtin command "$@"'}`;
       const child = spawn(

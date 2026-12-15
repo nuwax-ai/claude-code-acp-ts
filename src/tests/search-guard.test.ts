@@ -192,6 +192,14 @@ describe.skipIf(process.platform === "win32")("shadow search circuit breaker", (
     ).toBe("snapshot-value\n");
   });
 
+  it("restores a find function and its private shell context through the wrapper", () => {
+    const command = `private_value='private context'\nhelper() { printf '%s:%s\\n' "$private_value" "$1"; }\nfind() { helper "$1"; }\n${searchGuardPrelude(cli)}\nfind ${quote(file)}`;
+    const result = spawnSync("/bin/bash", ["-c", command], { encoding: "utf8", timeout: 4000 });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(`private context:${file}\n`);
+    expect(result.stderr).toBe("");
+  });
+
   it.each(["oversize", "stalled"])(
     "bounds %s context and falls back once without logging values",
     async (kind) => {
